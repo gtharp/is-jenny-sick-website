@@ -1,83 +1,205 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Is Jenny Sick?</title>
+  <meta name="description" content="The internet's most trusted source on whether Jenny is sick.">
 
-  <!-- Softer Google font -->
-  <link rel="preconnect" href="https://fonts.gstatic.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;700&display=swap" rel="stylesheet" />
+  <!-- Follow the device's light/dark setting -->
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14151a" media="(prefers-color-scheme: dark)">
+
+  <!-- Nice previews when the link is shared in a text or group chat -->
+  <meta property="og:title" content="Is Jenny Sick?">
+  <meta property="og:description" content="Tap to find out. Updated whenever it changes.">
+  <meta property="og:url" content="https://isjennysick.com/">
+  <meta property="og:type" content="website">
+
+  <!-- Emoji favicon (swapped by the script to match her status) -->
+  <link id="favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
 
   <style>
-    /* ---------- CSS (inline) ---------- */
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      color-scheme: light dark;
+
+      /* light-dark(<light value>, <dark value>) picks one based on the device setting */
+      --bg:        light-dark(#f6f7fb, #14151a);
+      --card:      light-dark(#ffffff, #1e2028);
+      --text:      light-dark(#16181d, #eceef3);
+      --muted:     light-dark(#5d6270, #a2a7b5);
+      --shadow:    light-dark(0 10px 30px rgb(20 24 40 / .08), 0 10px 30px rgb(0 0 0 / .45));
+
+      --yes-bg:    light-dark(#fee2e2, #4a1d1f);
+      --yes-fg:    light-dark(#b91c1c, #fca5a5);
+      --no-bg:     light-dark(#dcfce7, #133824);
+      --no-fg:     light-dark(#15803d, #86efac);
+
+      /* Rounded system fonts: no external font download needed */
+      font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Comfortaa,
+                   Manjari, "Arial Rounded MT", "Arial Rounded MT Bold", Calibri, system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+
     body {
-      font-family: 'Nunito', sans-serif;
-      background: #f8fafc;        /* gentle off-white */
-      color: #111;
-      height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      min-block-size: 100dvh;           /* dvh = correct height on mobile browsers */
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color .3s, color .3s;
     }
 
-    .wrapper {
+    .card {
+      inline-size: min(100%, 28rem);
       text-align: center;
-      padding: 2.5rem 3rem;
-      border-radius: 1rem;
-      background: #fff;
-      box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+      padding: clamp(1.75rem, 6vw, 3rem);
+      border-radius: 1.5rem;
+      background: var(--card);
+      box-shadow: var(--shadow);
     }
 
-    .title {
-      font-size: 2.25rem;
-      font-weight: 700;
-      margin-bottom: 1.2rem;
+    h1 {
+      font-size: clamp(1.75rem, 6vw, 2.25rem);
+      font-weight: 800;
+      text-wrap: balance;
+      margin-block-end: 1.25rem;
+    }
+
+    .emoji {
+      display: block;
+      font-size: clamp(3.5rem, 15vw, 5rem);
+      line-height: 1;
+      margin-block-end: .75rem;
     }
 
     .status {
-      font-size: 4rem;
-      font-weight: 700;
-      padding: 0.25em 0.7em;
-      border-radius: 0.5em;
       display: inline-block;
+      font-size: clamp(3rem, 14vw, 4.5rem);
+      font-weight: 800;
+      padding: .15em .7em;
+      border-radius: 999px;
+      background: var(--no-bg);
+      color: var(--no-fg);
     }
+    .status[data-sick="true"] { background: var(--yes-bg); color: var(--yes-fg); }
 
-    .status.yes { background: #fee2e2; color: #b91c1c; }   /* red */
-    .status.no  { background: #dcfce7; color: #15803d; }   /* green */
+    .note {
+      margin-block-start: 1rem;
+      font-size: 1.15rem;
+      text-wrap: pretty;
+    }
+    .note:empty { display: none; }
 
-    .timestamp { margin-top: 1.2rem; color: #555; }
+    .meta {
+      margin-block-start: 1.25rem;
+      color: var(--muted);
+      font-size: .95rem;
+    }
+    .meta p + p { margin-block-start: .25rem; }
+
+    .streak { font-weight: 700; color: var(--text); }
+
+    /* A little bounce when the page loads; skipped if the device asks for less motion */
+    @media (prefers-reduced-motion: no-preference) {
+      .emoji  { animation: pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+      .status { animation: pop .6s .1s cubic-bezier(.34, 1.56, .64, 1) both; }
+      .emoji[data-sick="true"] { animation: pop .6s both, wobble 2.5s 1s ease-in-out infinite; }
+
+      @keyframes pop {
+        from { transform: scale(.4); opacity: 0; }
+        to   { transform: scale(1);  opacity: 1; }
+      }
+      @keyframes wobble {
+        0%, 100% { rotate: 0deg; }
+        25%      { rotate: -8deg; }
+        75%      { rotate: 8deg; }
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="wrapper">
-    <h1 class="title">Is Jenny Sick?</h1>
+  <main class="card">
+    <h1>Is Jenny Sick?</h1>
 
-    <!-- Flip the word + class when her status changes -->
-    <p id="status" class="status no">No</p>
+    <span class="emoji" id="emoji" aria-hidden="true"></span>
+    <p class="status" id="status" aria-live="polite">…</p>
+    <p class="note" id="note"></p>
 
-    <p class="timestamp">
-      <small>Last updated <span id="last-updated"></span></small>
-    </p>
+    <div class="meta">
+      <p class="streak" id="streak"></p>
+      <p>Last updated <time id="updated"></time></p>
+    </div>
+
+    <noscript><p class="meta">Turn on JavaScript to see Jenny's status.</p></noscript>
   </main>
 
-  <script>
-    /* ---------- JavaScript (inline) ----------
-       Change LAST_UPDATED when you flip “Yes/No”.
-       If you forget, we fall back to document.lastModified.
-    */
-    (() => {
-      const LAST_UPDATED = "Jul 8 2025 21:45 CDT";   // <-- edit this each time
+  <script type="module">
+    /* ============================================================
+       ✏️  THE ONLY PART YOU NEED TO EDIT
+       ------------------------------------------------------------
+       sick:  true or false
+       since: when her status last changed (ISO 8601, with your
+              time zone offset; -06:00 = CST, -05:00 = CDT)
+       note:  optional one-liner shown under the answer ("" = none)
+       ============================================================ */
+    const STATUS = {
+      sick:  false,
+      since: "2025-07-08T21:45:00-05:00",
+      note:  "",
+    };
+    /* ============================================================ */
 
-      const fallback = new Date(document.lastModified).toLocaleString("en-US", {
-        dateStyle: "medium",
-        timeStyle: "short"
-      });
+    const $ = (id) => document.getElementById(id);
+    const since = new Date(STATUS.since);
+    const sick = Boolean(STATUS.sick);
 
-      document.getElementById("last-updated").textContent = LAST_UPDATED || fallback;
-    })();
+    // Answer + emoji
+    const emoji = sick ? "🤒" : "💪";
+    $("status").textContent = sick ? "Yes" : "No";
+    $("status").dataset.sick = sick;
+    $("emoji").textContent = emoji;
+    $("emoji").dataset.sick = sick;
+    $("note").textContent = STATUS.note;
+
+    // Tab title + favicon reflect the answer
+    document.title = `Is Jenny Sick? ${sick ? "Yes 🤒" : "No 💪"}`;
+    $("favicon").href =
+      `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${emoji}</text></svg>`;
+
+    if (!Number.isNaN(since.getTime())) {
+      // "Last updated" as a friendly relative time, with the exact time on hover
+      const exact = since.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      $("updated").dateTime = since.toISOString();
+      $("updated").title = exact;
+      $("updated").textContent = relativeTime(since);
+
+      // Healthy streak / sick day counter
+      const days = Math.floor((Date.now() - since) / 86_400_000);
+      $("streak").textContent = sick
+        ? `Sick day ${days + 1}. Send soup 🍲`
+        : `🔥 Healthy streak: ${days.toLocaleString()} ${days === 1 ? "day" : "days"}`;
+    }
+
+    function relativeTime(date) {
+      const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
+      const seconds = (date - Date.now()) / 1000;
+      const units = [
+        ["year", 31_536_000], ["month", 2_592_000], ["week", 604_800],
+        ["day", 86_400], ["hour", 3_600], ["minute", 60],
+      ];
+      for (const [unit, size] of units) {
+        if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit);
+      }
+      return "just now";
+    }
   </script>
+
   <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "d7f43bcb473d4227b4603db2209a6a67"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
