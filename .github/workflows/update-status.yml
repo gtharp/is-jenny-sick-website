@@ -1,0 +1,77 @@
+name: Update Jenny's status
+
+# Run from the Actions tab ("Run workflow"), or from a phone shortcut that
+# calls the GitHub API. See "Updating from your phone" in README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      status:
+        description: Is Jenny sick?
+        type: choice
+        options:
+          - sick
+          - healthy
+        required: true
+      note:
+        description: Optional note shown under the answer (blank = none)
+        type: string
+        required: false
+        default: ""
+      when:
+        description: "Optional, for backfilling. Blank = now. Example: 2026-02-03T08:00-06:00"
+        type: string
+        required: false
+        default: ""
+      until:
+        description: "Optional, for backfilling a whole spell: when it ended. Needs 'when' too."
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-status
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update status.json
+        env:
+          STATUS: ${{ inputs.status }}
+          NOTE: ${{ inputs.note }}
+          WHEN: ${{ inputs.when }}
+          UNTIL: ${{ inputs.until }}
+        run: node scripts/update-status.mjs
+
+      - name: Commit and push
+        env:
+          STATUS: ${{ inputs.status }}
+        run: |
+          if git diff --quiet -- status.json; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$STATUS" = "sick" ]; then msg="Jenny is sick 🤒"; else msg="Jenny is healthy 💪"; fi
+          git commit -am "$msg"
+          git push
+
+      # Ask GitHub Pages to rebuild right away. Harmless if Pages is already
+      # rebuilding on its own, or is set up to deploy some other way.
+      - name: Rebuild GitHub Pages
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

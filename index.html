@@ -36,6 +36,13 @@
       --no-bg:     light-dark(#dcfce7, #133824);
       --no-fg:     light-dark(#15803d, #86efac);
 
+      /* Calendar squares */
+      --cal-none:    light-dark(#eceef3, #2a2d37);
+      --cal-healthy: light-dark(#4ade80, #22a356);
+      --cal-sick:    light-dark(#ef4444, #f05252);
+      --cell: 11px;
+      --gap: 3px;
+
       /* Rounded system fonts: no external font download needed */
       font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Comfortaa,
                    Manjari, "Arial Rounded MT", "Arial Rounded MT Bold", Calibri, system-ui, sans-serif;
@@ -45,14 +52,16 @@
 
     body {
       min-block-size: 100dvh;           /* dvh = correct height on mobile browsers */
-      display: grid;
-      place-items: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
       padding: 1.5rem;
       background: var(--bg);
       color: var(--text);
       line-height: 1.4;
       -webkit-font-smoothing: antialiased;
-      transition: background-color .3s, color .3s;
     }
 
     .card {
@@ -76,6 +85,7 @@
       font-size: clamp(3.5rem, 15vw, 5rem);
       line-height: 1;
       margin-block-end: .75rem;
+      min-block-size: 1lh;
     }
 
     .status {
@@ -84,10 +94,11 @@
       font-weight: 800;
       padding: .15em .7em;
       border-radius: 999px;
-      background: var(--no-bg);
-      color: var(--no-fg);
+      background: var(--cal-none);
+      color: var(--muted);
     }
-    .status[data-sick="true"] { background: var(--yes-bg); color: var(--yes-fg); }
+    .status[data-sick="false"] { background: var(--no-bg);  color: var(--no-fg); }
+    .status[data-sick="true"]  { background: var(--yes-bg); color: var(--yes-fg); }
 
     .note {
       margin-block-start: 1rem;
@@ -102,13 +113,86 @@
       font-size: .95rem;
     }
     .meta p + p { margin-block-start: .25rem; }
-
     .streak { font-weight: 700; color: var(--text); }
+
+    /* ---------- Sick-day calendar ---------- */
+    .history {
+      inline-size: min(100%, 52rem);
+      padding: clamp(1.25rem, 4vw, 1.75rem);
+      text-align: start;
+    }
+    .history[hidden] { display: none; }
+
+    h2 { font-size: 1.15rem; font-weight: 800; }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem 1.25rem;
+      margin-block: .35rem 1rem;
+      color: var(--muted);
+      font-size: .95rem;
+    }
+    .stats b { color: var(--text); }
+
+    .cal-scroll {
+      overflow-x: auto;
+      padding-block-end: .25rem;
+      scrollbar-width: thin;
+    }
+
+    .cal {
+      display: grid;
+      grid-template-rows: 1rem repeat(7, var(--cell));
+      grid-auto-columns: var(--cell);
+      gap: var(--gap);
+      inline-size: max-content;
+      margin-inline: auto;
+    }
+
+    .cal .month {
+      grid-row: 1;
+      font-size: .7rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .cal .day {
+      border-radius: 3px;
+      background: var(--cal-none);
+      cursor: pointer;
+    }
+    .cal .day[data-s="healthy"] { background: var(--cal-healthy); }
+    .cal .day[data-s="sick"]    { background: var(--cal-sick); }
+    .cal .day.today { outline: 2px solid var(--text); outline-offset: 1px; }
+    .cal .day.picked { outline: 2px solid var(--muted); outline-offset: 1px; }
+
+    .cal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem 1rem;
+      margin-block-start: .75rem;
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    .legend { display: flex; gap: .75rem; }
+    .legend span { display: inline-flex; align-items: center; gap: .3rem; }
+    .legend i {
+      inline-size: var(--cell);
+      block-size: var(--cell);
+      border-radius: 3px;
+      background: var(--cal-none);
+    }
+    .legend .h { background: var(--cal-healthy); }
+    .legend .s { background: var(--cal-sick); }
 
     /* A little bounce when the page loads; skipped if the device asks for less motion */
     @media (prefers-reduced-motion: no-preference) {
-      .emoji  { animation: pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
-      .status { animation: pop .6s .1s cubic-bezier(.34, 1.56, .64, 1) both; }
+      .emoji:not(:empty)  { animation: pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+      .status[data-sick]  { animation: pop .6s .1s cubic-bezier(.34, 1.56, .64, 1) both; }
       .emoji[data-sick="true"] { animation: pop .6s both, wobble 2.5s 1s ease-in-out infinite; }
 
       @keyframes pop {
@@ -133,58 +217,197 @@
 
     <div class="meta">
       <p class="streak" id="streak"></p>
-      <p>Last updated <time id="updated"></time></p>
+      <p id="updated-line" hidden>Last updated <time id="updated"></time></p>
     </div>
 
     <noscript><p class="meta">Turn on JavaScript to see Jenny's status.</p></noscript>
   </main>
 
+  <section class="card history" id="history" hidden aria-labelledby="history-title">
+    <h2 id="history-title">The past year</h2>
+    <p class="stats" id="stats"></p>
+
+    <div class="cal-scroll" id="cal-scroll">
+      <div class="cal" id="cal" role="img"></div>
+    </div>
+
+    <div class="cal-footer">
+      <span id="picked" aria-live="polite">Tap a day to see it.</span>
+      <span class="legend" aria-hidden="true">
+        <span><i class="h"></i> Healthy</span>
+        <span><i class="s"></i> Sick</span>
+        <span><i></i> No data</span>
+      </span>
+    </div>
+  </section>
+
   <script type="module">
-    /* ============================================================
-       ✏️  THE ONLY PART YOU NEED TO EDIT
-       ------------------------------------------------------------
-       sick:  true or false
-       since: when her status last changed (ISO 8601, with your
-              time zone offset; -06:00 = CST, -05:00 = CDT)
-       note:  optional one-liner shown under the answer ("" = none)
-       ============================================================ */
-    const STATUS = {
-      sick:  false,
-      since: "2025-07-08T21:45:00-05:00",
-      note:  "",
-    };
-    /* ============================================================ */
+    /* Jenny's status lives in status.json, which a GitHub Action updates
+       (see README.md). The last entry in "history" is her current status. */
 
+    const DAY = 86_400_000;
     const $ = (id) => document.getElementById(id);
-    const since = new Date(STATUS.since);
-    const sick = Boolean(STATUS.sick);
 
-    // Answer + emoji
-    const emoji = sick ? "🤒" : "💪";
-    $("status").textContent = sick ? "Yes" : "No";
-    $("status").dataset.sick = sick;
-    $("emoji").textContent = emoji;
-    $("emoji").dataset.sick = sick;
-    $("note").textContent = STATUS.note;
+    try {
+      const res = await fetch("status.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { history } = await res.json();
 
-    // Tab title + favicon reflect the answer
-    document.title = `Is Jenny Sick? ${sick ? "Yes 🤒" : "No 💪"}`;
-    $("favicon").href =
-      `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${emoji}</text></svg>`;
+      const periods = toPeriods(history);
+      if (!periods.length) throw new Error("No history yet");
 
-    if (!Number.isNaN(since.getTime())) {
+      renderStatus(periods.at(-1));
+      renderCalendar(periods);
+    } catch (err) {
+      console.error("Couldn't load status.json:", err);
+      $("status").textContent = "?";
+      $("streak").textContent = "Couldn't load Jenny's status. Try refreshing.";
+    }
+
+    /* Turn the list of status changes into periods with a start and end. */
+    function toPeriods(history = []) {
+      const sorted = history
+        .map((h) => ({ sick: Boolean(h.sick), note: h.note ?? "", start: new Date(h.since) }))
+        .filter((h) => !Number.isNaN(h.start.getTime()))
+        .sort((a, b) => a.start - b.start);
+
+      // Back-to-back entries with the same status are one stretch:
+      // keep the earliest start and the latest note
+      const merged = [];
+      for (const entry of sorted) {
+        const prev = merged.at(-1);
+        if (prev?.sick === entry.sick) prev.note = entry.note;
+        else merged.push({ ...entry });
+      }
+      return merged.map((p, i) => ({ ...p, end: merged[i + 1]?.start ?? new Date() }));
+    }
+
+    function renderStatus(current) {
+      const { sick, note, start } = current;
+      const emoji = sick ? "🤒" : "💪";
+
+      $("status").textContent = sick ? "Yes" : "No";
+      $("status").dataset.sick = sick;
+      $("emoji").textContent = emoji;
+      $("emoji").dataset.sick = sick;
+      $("note").textContent = note;
+
+      // Tab title + favicon reflect the answer
+      document.title = `Is Jenny Sick? ${sick ? "Yes 🤒" : "No 💪"}`;
+      $("favicon").href =
+        `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>${emoji}</text></svg>`;
+
       // "Last updated" as a friendly relative time, with the exact time on hover
-      const exact = since.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-      $("updated").dateTime = since.toISOString();
-      $("updated").title = exact;
-      $("updated").textContent = relativeTime(since);
+      $("updated").dateTime = start.toISOString();
+      $("updated").title = start.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      $("updated").textContent = relativeTime(start);
+      $("updated-line").hidden = false;
 
       // Healthy streak / sick day counter
-      const days = Math.floor((Date.now() - since) / 86_400_000);
+      const days = Math.floor((Date.now() - start) / DAY);
       $("streak").textContent = sick
         ? `Sick day ${days + 1}. Send soup 🍲`
-        : `🔥 Healthy streak: ${days.toLocaleString()} ${days === 1 ? "day" : "days"}`;
+        : `🔥 Healthy streak: ${plural(days, "day")}`;
     }
+
+    /* GitHub-style grid: one column per week, one square per day. */
+    function renderCalendar(periods) {
+      const today = startOfDay(new Date());
+      // Start on the Sunday 52 weeks before this week, so the grid is ~1 year
+      const first = addDays(today, -today.getDay() - 52 * 7);
+      const firstTracked = startOfDay(periods[0].start);
+
+      const cal = $("cal");
+      const frag = document.createDocumentFragment();
+      const dayText = new Map();
+      let sickDays = 0;
+      let healthyDays = 0;
+
+      for (let i = 0, d = first; d <= today; i++, d = addDays(first, i)) {
+        const col = Math.floor(i / 7) + 1;
+        const state = d < firstTracked ? "none" : dayState(periods, d);
+        if (state === "sick") sickDays++;
+        if (state === "healthy") healthyDays++;
+
+        // Month label above the week that holds the 1st of the month
+        if (d.getDate() === 1 && col > 1) {
+          const label = document.createElement("span");
+          label.className = "month";
+          label.style.gridColumn = `${col} / span 4`;
+          label.textContent = d.toLocaleDateString(undefined, { month: "short" });
+          frag.append(label);
+        }
+
+        const cell = document.createElement("span");
+        cell.className = "day";
+        cell.style.gridColumn = col;
+        cell.style.gridRow = d.getDay() + 2;
+        cell.dataset.s = state;
+        cell.dataset.i = i;
+        if (+d === +today) cell.classList.add("today");
+
+        const dateText = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        const stateText = { sick: "Sick 🤒", healthy: "Healthy 💪", none: "No data" }[state];
+        const text = `${dateText}: ${stateText}`;
+        cell.title = text;
+        dayText.set(String(i), text);
+        frag.append(cell);
+      }
+
+      cal.replaceChildren(frag);
+      cal.setAttribute("aria-label",
+        `Calendar of the past year: ${plural(sickDays, "sick day")} and ${plural(healthyDays, "healthy day")}.`);
+
+      // Tap/click a square to see its date (title tooltips don't show on phones)
+      cal.addEventListener("click", (e) => {
+        const cell = e.target.closest(".day");
+        if (!cell) return;
+        cal.querySelector(".picked")?.classList.remove("picked");
+        cell.classList.add("picked");
+        $("picked").textContent = dayText.get(cell.dataset.i);
+      });
+
+      // Stats
+      const yearAgo = addDays(today, -365);
+      const timesSick = periods.filter((p) => p.sick && p.end > yearAgo).length;
+      const longest = Math.max(0, ...periods.filter((p) => !p.sick).map((p) => Math.floor((p.end - p.start) / DAY)));
+      $("stats").innerHTML = "";
+      $("stats").append(
+        stat("🤒", plural(sickDays, "sick day"), "in the past year"),
+        stat("🦠", plural(timesSick, "bug", "bugs"), "caught"),
+        stat("🏆", plural(longest, "day"), "longest healthy streak"),
+      );
+
+      $("history").hidden = false;
+      // Show the most recent weeks first on narrow screens
+      $("cal-scroll").scrollLeft = $("cal-scroll").scrollWidth;
+    }
+
+    /* A day counts as sick if she was sick at any point during it. */
+    function dayState(periods, day) {
+      const dayStart = +day;
+      const dayEnd = +addDays(day, 1);
+      let state = "none";
+      for (const p of periods) {
+        if (p.start < dayEnd && p.end > dayStart) {
+          if (p.sick) return "sick";
+          state = "healthy";
+        }
+      }
+      return state;
+    }
+
+    function stat(icon, bold, rest) {
+      const span = document.createElement("span");
+      const b = document.createElement("b");
+      b.textContent = bold;
+      span.append(`${icon} `, b, ` ${rest}`);
+      return span;
+    }
+
+    function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    function plural(n, one, many = `${one}s`) { return `${n.toLocaleString()} ${n === 1 ? one : many}`; }
 
     function relativeTime(date) {
       const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
