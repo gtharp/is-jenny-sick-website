@@ -11,6 +11,11 @@
       "note": ""
     },
     {
+      "sick": false,
+      "since": "2026-02-03T14:00:00.000Z",
+      "note": "Feeling great!"
+    },
+    {
       "sick": true,
       "since": "2026-12-14T03:58:10.370Z",
       "note": ""
