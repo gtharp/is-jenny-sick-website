@@ -10,33 +10,22 @@ You can see it live at [**https://isjennysick.com**](https://isjennysick.com) (o
 
 ## How It Works
 
-- **Static HTML only** – everything lives in `index.html` so you can host it on GitHub Pages or any static host.
-- **Manual toggle** – you edit one word (`Yes` / `No`) and one CSS class (`yes` / `no`) when Jenny’s status changes.
-- **Timestamp** – an inline JavaScript snippet displays the last updated time. You update the `LAST_UPDATED` string when you flip the status; if you forget, the script falls back to the page’s `document.lastModified` value.
-- **Zero dependencies** – no build step, no frameworks.
+- **One static file**: everything lives in `index.html`, hosted on GitHub Pages. No build step, no frameworks.
+- **One place to edit**: a small `STATUS` object at the top of the `<script>` drives the answer, colors, emoji, tab title, favicon, note, and the healthy-streak counter.
+- **Auto dark mode**: follows the light/dark setting of whatever device is viewing it (CSS `light-dark()` + `color-scheme`).
+- **Healthy streak**: counts the days since the status last changed ("🔥 Healthy streak: 523 days" or "Sick day 2").
 
 ---
 
-## Updating the Status (🖐 30‑second workflow)
+## Updating the Status (🖐 30-second workflow)
 
-1. Open `index.html`.
-2. Change the word inside `<p id="status">` from `No` → `Yes` (or vice‑versa).
-3. Change the class from `status no` → `status yes` (or vice‑versa) so the color switches.
-4. In the `<script>` block, update the `LAST_UPDATED` string (e.g. `Jul 8 2025 21:45 CDT`).
-5. Commit & push – done!
+1. Open `index.html` (the GitHub web editor or mobile app works fine).
+2. In the `STATUS` block, set `sick` to `true` or `false`.
+3. Set `since` to now, e.g. `"2026-12-14T08:30:00-06:00"` (`-06:00` = CST, `-05:00` = CDT).
+4. Optional: set `note` to a one-liner like `"Sniffles. Send soup."` (or `""` for none).
+5. Commit & push. Done!
 
-> **Pro tip:** Keep the status flip and timestamp update in the *same commit* so your Git history doubles as a health log.
-
----
-
-## Recent Revisions (Jul 8 2025)
-
-| Change                     | Details                                                                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **🌈 Fresh styling**       | Added inline CSS with the *Nunito* font, soft background, pill‑style status badge, and light drop‑shadow card.                 |
-| **⏰ Timestamp script**     | New JS block shows the last update automatically, falling back to `document.lastModified` if you forget to set `LAST_UPDATED`. |
-| **Single‑file simplicity** | CSS & JS moved inline so `index.html` is completely self‑contained.                                                            |
-| **Color‑coded status**     | Green for `No` (healthy), red for `Yes` (sick).                                                                                |
+> **Pro tip:** Your Git history doubles as a health log.
 
 ---
 
@@ -55,8 +44,6 @@ You can see it live at [**https://isjennysick.com**](https://isjennysick.com) (o
 
 - **GitHub Action** to toggle the status & timestamp via Issue comment or web form.
 - **PWA manifest** so family can “install” the site on phones.
-- **Emoji mode** – swap text for ✅ / 🤒 icons.
-- **Analytics‑light** – maybe Plausible or GoatCounter to track visits.
 
 Got an idea? Open an Issue or PR!
 
